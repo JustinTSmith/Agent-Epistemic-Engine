@@ -1,6 +1,6 @@
 ---
 name: context-write
-description: Propose a change back into the a governed context store — new research findings, interview notes, metric snapshots, competitive updates, synthesis, or a decision record. Use whenever work produces an insight that should persist. Handles zone routing, provenance, validation, branching and PR creation.
+description: Propose a change back into the governed context store — new research findings, interview notes, metric snapshots, competitive updates, synthesis, or a decision record. Use whenever work produces an insight that should persist. Handles zone routing, provenance, validation, branching and PR creation.
 ---
 
 # Writing back to the context store

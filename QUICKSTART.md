@@ -15,16 +15,18 @@ ENGINE=~/Workspace/projects/Agent-Epistemic-Engine
 cp "$ENGINE/CONTEXT_PROTOCOL.md" .
 cp "$ENGINE/PORTABILITY.md" .
 cp "$ENGINE/CLAUDE.md" .
+cp "$ENGINE/AGENTS.md" .
 cp -r "$ENGINE/scripts" .
 cp -r "$ENGINE/tests" .
 cp -r "$ENGINE/.github" .
 cp -r "$ENGINE/.claude" .
+cp -r "$ENGINE/.agents" .
 ```
 
 ## 3. Fill in the placeholders
 
-- `CLAUDE.md` — replace `<PRODUCT>` / `<DOMAIN>` with the real subject matter.
-- `.claude/skills/context-read/SKILL.md`, `context-write/SKILL.md` — same.
+- `.claude/skills/context-read/SKILL.md` and `.agents/skills/context-read/SKILL.md`
+  — replace `<DOMAIN>` with the store's subject (e.g. "the Acme product").
 - `.github/CODEOWNERS` — protect **this store's** `canon/`, `decisions/`,
   `schema/` (if you add one) with the actual reviewer's GitHub handle. The
   engine's own CODEOWNERS only protects the engine repo — it does not carry

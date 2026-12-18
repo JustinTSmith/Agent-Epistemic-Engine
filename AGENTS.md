@@ -2,7 +2,7 @@
 
 This file is the agent entry point. Downstream stores copy it into their own
 repo root (rename to `AGENTS.md` for Codex/Cursor — content is harness-neutral)
-and fill in the `<PRODUCT>` / `<DOMAIN>` placeholders.
+and replace the `<DOMAIN>` placeholder in the skills with the store's subject.
 
 You are operating on a governed knowledge store. Read this before touching
 anything. Full rules: [CONTEXT_PROTOCOL.md](CONTEXT_PROTOCOL.md).
