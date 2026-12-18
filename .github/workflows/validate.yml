@@ -23,6 +23,9 @@ jobs:
       - name: Validate guardrail tests
         run: ./tests/test_validator.sh
 
+      - name: Validate agent-mode guardrail tests
+        run: ./tests/test_agent_mode.sh
+
       # Agent-write restrictions only apply to proposed changes.
       - name: Enforce agent write rules
         if: github.event_name == 'pull_request'
