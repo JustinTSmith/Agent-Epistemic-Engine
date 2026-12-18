@@ -69,6 +69,7 @@ REQUIRED_BY_TYPE = {
 
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ACCEPTED_RE = re.compile(r"^status:\s*accepted\s*$", re.MULTILINE)
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
 
 # Frontmatter keys that hold a list of strings.
@@ -266,12 +267,17 @@ def validate_file(path: Path, rep: Report, seen_ids: dict) -> None:
 def validate_agent_mode(base: str, rep: Report) -> None:
     """Rules that only apply to a proposed change, not to the store at rest."""
     try:
+        # --no-renames: a rename is reported as a delete of the old path plus
+        # an add of the new one, so moving a file out of canon/ or evidence/,
+        # or renaming an accepted ADR, hits the same rules as deleting it.
         changed = subprocess.run(
-            ["git", "diff", "--name-status", f"{base}...HEAD"],
+            ["git", "diff", "--name-status", "--no-renames", f"{base}...HEAD"],
             cwd=REPO, capture_output=True, text=True, check=True,
         ).stdout.strip()
     except subprocess.CalledProcessError as e:
-        rep.warn("<git>", f"could not diff against {base}: {e.stderr.strip()}")
+        # Fail closed. If the diff cannot be computed, none of the rules below
+        # ran, and a pass here would be a pass with zero checks.
+        rep.error("<git>", f"could not diff against {base}: {e.stderr.strip()} -- agent-mode checks did not run")
         return
 
     if not changed:
@@ -292,15 +298,24 @@ def validate_agent_mode(base: str, rep: Report) -> None:
             verb = "modify" if status[0] == "M" else "delete"
             rep.error(path, f"agent-authored change tries to {verb} existing evidence -- evidence is append-only")
 
-    # 3. Accepted decisions are immutable.
+    # 3. Accepted decisions are immutable, and agents open new ADRs as
+    #    proposed. Accepting a decision is a human act.
     for row in rows:
         status, path = row[0], row[-1]
-        if path.startswith("decisions/") and status[0] in ("M", "D"):
+        if not path.startswith("decisions/"):
+            continue
+        if status[0] in ("M", "D"):
             prev = subprocess.run(
                 ["git", "show", f"{base}:{path}"], cwd=REPO, capture_output=True, text=True
             )
-            if prev.returncode == 0 and "status: accepted" in prev.stdout:
+            if prev.returncode == 0 and ACCEPTED_RE.search(prev.stdout):
                 rep.error(path, "accepted decision was modified -- supersede it with a new ADR instead")
+        elif status[0] == "A":
+            new = subprocess.run(
+                ["git", "show", f"HEAD:{path}"], cwd=REPO, capture_output=True, text=True
+            )
+            if new.returncode == 0 and ACCEPTED_RE.search(new.stdout):
+                rep.error(path, "new decision added as accepted -- agents open ADRs as status: proposed")
 
     # 4. Diff budget: a huge agent PR is unreviewable, and unreviewable is
     #    where corruption lives.
