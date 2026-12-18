@@ -168,8 +168,13 @@ distinction is what lets you spot a claim resting on a stale number.
 `--agent-mode` (pull requests only, diffed against the base branch):
 - no change touches `canon/`
 - no modification or deletion under `evidence/`
-- no modification of an accepted decision
+- no modification or deletion of an accepted decision
+- no new decision added as `status: accepted` (agents open ADRs as `proposed`)
+- renames count as delete + add, so moving a file out of a protected zone is
+  caught like deleting it
 - diff budget: ≤ 20 files
+- if the diff against the base cannot be computed, the check fails rather than
+  passing with no rules applied
 
 ---
 

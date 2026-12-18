@@ -149,6 +149,7 @@ as_derived() {
 move_evidence_out() { mkdir -p "$STORE/derived"; g mv evidence/market/scan-2026-03.md derived/scan-2026-03.md; as_derived "$STORE/derived/scan-2026-03.md"; }
 move_canon_out()    { mkdir -p "$STORE/derived"; g mv canon/vision.md derived/vision.md; as_derived "$STORE/derived/vision.md"; }
 rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sed -i 's/^id: .*/id: 0003-pricing/' "$STORE/decisions/0003-pricing.md"; }
+rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sed -i 's/^id: .*/id: market-rollup/' "$STORE/derived/market-rollup.md"; }
 new_accepted()      { doc decisions/0004-surprise.md decision accepted; }
 
 # --- the cases ---------------------------------------------------------------
@@ -168,24 +169,29 @@ must_accept evidence-append   add_evidence
 must_accept derived-add       add_derived
 must_accept proposed-edit     edit_proposed
 must_accept diff-budget-20    at_budget
+must_accept derived-rename    rename_derived
 
 echo
 echo "== the validator must fail closed when it cannot diff =="
 out=$(python3 "$VALIDATOR" --root "$STORE" --agent-mode --base no-such-branch 2>&1)
 code=$?
-if [ "$code" -ne 0 ]; then
+if [ "$code" -ne 0 ] && grep -qF "agent-mode checks did not run" <<<"$out"; then
   echo "ok     reject  unknown-base"
 else
-  echo "XFAIL  gap     unknown-base -- git diff failure is only a warning, so agent mode passes with zero checks"
-  xfail=$((xfail + 1))
+  echo "FAIL   reject  unknown-base (exit $code) -- agent mode must fail closed"
+  sed 's/^/         /' <<<"$out"
+  fail=1
 fi
 
 echo
+echo "== renames and new ADRs must not slip past the rules =="
+must_reject rename-evidence-out move_evidence_out "tries to delete existing evidence"
+must_reject rename-canon-out    move_canon_out    "touches canon/"
+must_reject rename-accepted     rename_accepted   "accepted decision was modified"
+must_reject agent-accepts-adr   new_accepted      "new decision added as accepted"
+
 echo "== known gaps (should be rejected, currently are not) =="
-known_gap rename-evidence-out move_evidence_out "existing evidence" "rename reports status R and the new path, so evidence leaving evidence/ is unseen"
-known_gap rename-canon-out    move_canon_out    "touches canon/" "rename reports only the new path, so a file can leave canon/ unseen"
-known_gap rename-accepted     rename_accepted   "accepted decision" "rename is status R, not M/D, so the accepted-decision check is skipped"
-known_gap agent-accepts-adr   new_accepted      "accepted" "protocol says agents open ADRs as proposed; nothing stops status: accepted"
+echo "(none)"
 
 echo
 if [ $fail -eq 0 ]; then
