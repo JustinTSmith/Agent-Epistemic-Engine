@@ -57,6 +57,12 @@ gh repo create <name>-context --private --source=. --remote=origin --push
 On GitHub: require the `validate` check to pass before merge, and require
 review from the CODEOWNERS entry on any PR touching `canon/`.
 
+Give agents their own GitHub identity (a bot account or GitHub App) and never
+your personal token. Once they push as that identity, set the repo variable
+`HUMAN_AUTHORS` to your login (comma-separated for several) so your own PRs can
+change `canon/` and accept ADRs. Leave it unset until then: an agent pushing as
+you would otherwise skip every write rule.
+
 ## 7. Point agents at it
 
 Drop `CLAUDE.md` at the repo root (already done in step 2) — Claude Code picks

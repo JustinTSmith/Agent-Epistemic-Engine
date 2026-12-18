@@ -165,7 +165,9 @@ distinction is what lets you spot a claim resting on a stale number.
 - `updated` is a real ISO date, not in the future
 - relative links resolve
 
-`--agent-mode` (pull requests only, diffed against the base branch):
+`--agent-mode` (pull requests only, diffed against the base branch; skipped
+for authors in the `HUMAN_AUTHORS` repo variable, which must never include a
+login an agent pushes as):
 - no change touches `canon/`
 - no modification or deletion under `evidence/`
 - no modification or deletion of an accepted decision

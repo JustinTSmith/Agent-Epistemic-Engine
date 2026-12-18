@@ -27,8 +27,14 @@ jobs:
         run: ./tests/test_agent_mode.sh
 
       # Agent-write restrictions only apply to proposed changes.
+      # Skipped only for PR authors listed in the HUMAN_AUTHORS repo variable
+      # (comma-separated GitHub logins, no spaces). Empty or unset means every
+      # PR is checked. Only list a login no agent pushes as: agents should
+      # push as a separate bot account, or this skip disables the guard.
       - name: Enforce agent write rules
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          !contains(format(',{0},', vars.HUMAN_AUTHORS), format(',{0},', github.event.pull_request.user.login))
         run: |
           git fetch origin ${{ github.base_ref }} --depth=50
           python3 scripts/validate.py --agent-mode --base origin/${{ github.base_ref }}
