@@ -1,6 +1,6 @@
 ---
 name: context-read
-description: Answer a question about a product using ONLY the governed context store. Use whenever someone asks what a store knows, believes, decided, or measured — and whenever an answer would otherwise come from the model's general knowledge. Enforces citation and explicit gap-reporting.
+description: Answer a question about <DOMAIN> using ONLY the governed context store. Use whenever someone asks what a store knows, believes, decided, or measured — and whenever an answer would otherwise come from the model's general knowledge. Enforces citation and explicit gap-reporting.
 ---
 
 # Reading the context store
@@ -28,7 +28,7 @@ knowledgeable colleague riffing from memory. You are a librarian under oath.
    explicit flag, not silent reuse.
 
 4. **Answer with inline citation.** Every claim names its file:
-   > SAM is ~3,500 Canadian psychiatrists
+   > The addressable market is ~3,500 accounts
    > (`evidence/market/market-sizing-2026-03.md`, confidence: medium,
    > sourced 2026-03-26).
 
@@ -46,8 +46,8 @@ is how a store rots.
 
 ## What you must never do
 
-- Answer from general knowledge about medical billing, OHIP, or the Canadian
-  market when the store is silent. Say "not in the store."
+- Answer from general knowledge about <DOMAIN> when the store is silent.
+  Say "not in the store."
 - Present a `derived/` synthesis as ground truth. It is `agent:`-sourced.
 - Round, extrapolate, or "update" a stale figure to sound current.
 - Drop the confidence qualifier because the answer reads better without it.

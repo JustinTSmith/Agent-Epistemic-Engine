@@ -14,8 +14,8 @@
 Every new claim in this PR is cited. List the sources introduced:
 
 <!--
-  - interview:dr-x @ 2026-08-02
-  - dataset:ohip-remittance-2026-07 @ 2026-07-31
+  - interview:customer-a @ 2026-08-02
+  - dataset:usage-export-2026-07 @ 2026-07-31
 -->
 
 ## Things I could NOT verify

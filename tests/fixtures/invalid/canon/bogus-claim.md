@@ -8,4 +8,4 @@ confidence: high
 sources:
   - agent:some-llm @ 2026-07-31
 ---
-# Market is 400,000 psychiatrists
+# The market is 400,000 accounts
