@@ -37,6 +37,11 @@ python3 scripts/validate.py     # must be clean before AND after your change
    prevent.
 6. **≤ 20 files per PR.** Unreviewable diffs are where corruption hides.
 7. **Never push to `main`.** Branch → PR → human review.
+8. **Never accept a decision.** Open it as `proposed` and leave it there.
+9. **Build pages only from `python3 scripts/site_inputs.py`.** If it exits 1,
+   stop and report why. `binding` decisions override `derived/`;
+   `open_questions` are never shown as settled; `not_live` options are never
+   offered. Rules: [CONTEXT_PROTOCOL.md](CONTEXT_PROTOCOL.md) section 9.
 
 ## Where things go
 
@@ -63,6 +68,10 @@ sources:
   - doc:evidence/<area>/<file>.md @ 2026-03-26
 derived_from:            # type: derived only; paths must exist
   - evidence/<area>/<file>.md
+supersedes:              # optional; the file(s) this replaces, same zone
+  - decisions/<NNNN-slug>.md
+contradicts:             # optional; decision(s) this evidence or synthesis disputes
+  - decisions/<NNNN-slug>.md
 ---
 ```
 

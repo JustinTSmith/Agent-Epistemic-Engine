@@ -150,6 +150,8 @@ move_evidence_out() { mkdir -p "$STORE/derived"; g mv evidence/market/scan-2026-
 move_canon_out()    { mkdir -p "$STORE/derived"; g mv canon/vision.md derived/vision.md; as_derived "$STORE/derived/vision.md"; }
 rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sed -i 's/^id: .*/id: 0003-pricing/' "$STORE/decisions/0003-pricing.md"; }
 rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sed -i 's/^id: .*/id: market-rollup/' "$STORE/derived/market-rollup.md"; }
+accept_proposed()   { doc decisions/0002-channel.md decision accepted; }
+quoted_accepted()   { doc decisions/0004-surprise.md decision '"accepted"'; }
 new_accepted()      { doc decisions/0004-surprise.md decision accepted; }
 
 # --- the cases ---------------------------------------------------------------
@@ -189,6 +191,8 @@ must_reject rename-evidence-out move_evidence_out "tries to delete existing evid
 must_reject rename-canon-out    move_canon_out    "touches canon/"
 must_reject rename-accepted     rename_accepted   "accepted decision was modified"
 must_reject agent-accepts-adr   new_accepted      "new decision added as accepted"
+must_reject agent-accepts-quoted   quoted_accepted "new decision added as accepted"
+must_reject agent-accepts-proposed accept_proposed "proposed decision changed to accepted"
 
 echo "== known gaps (should be rejected, currently are not) =="
 echo "(none)"

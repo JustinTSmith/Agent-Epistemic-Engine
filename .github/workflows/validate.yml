@@ -26,6 +26,9 @@ jobs:
       - name: Validate agent-mode guardrail tests
         run: ./tests/test_agent_mode.sh
 
+      - name: Validate decision status rules
+        run: ./tests/test_site_inputs.sh
+
       # Agent-write restrictions only apply to proposed changes.
       # Skipped only for PR authors listed in the HUMAN_AUTHORS repo variable
       # (comma-separated GitHub logins, no spaces). Empty or unset means every
