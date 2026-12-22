@@ -59,6 +59,9 @@ TRUST = {
 }
 
 STATUSES = {"draft", "active", "superseded", "accepted", "rejected", "proposed"}
+# Every one of these has a defined effect on a site build (protocol section 9),
+# so a decision may not use the statuses that have none (draft, active).
+DECISION_STATUSES = {"proposed", "accepted", "rejected", "superseded"}
 CONFIDENCES = {"high", "medium", "low"}
 
 REQUIRED_ALWAYS = ["id", "type", "title", "status", "updated", "sources"]
@@ -69,11 +72,11 @@ REQUIRED_BY_TYPE = {
 
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-ACCEPTED_RE = re.compile(r"^status:\s*accepted\s*$", re.MULTILINE)
+ACCEPTED_RE = re.compile(r"""^status\s*:\s*["']?accepted["']?\s*$""", re.MULTILINE)
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
 
 # Frontmatter keys that hold a list of strings.
-LIST_KEYS = {"sources", "derived_from", "supersedes", "tags", "related"}
+LIST_KEYS = {"sources", "derived_from", "supersedes", "contradicts", "tags", "related"}
 
 
 # --- Minimal frontmatter parser ---------------------------------------------
@@ -197,6 +200,8 @@ def validate_file(path: Path, rep: Report, seen_ids: dict) -> None:
     # --- status / confidence
     if fm.get("status") not in STATUSES and "status" in fm:
         rep.error(rel, f"status '{fm.get('status')}' not one of {sorted(STATUSES)}")
+    elif expected_type == "decision" and fm.get("status") not in DECISION_STATUSES:
+        rep.error(rel, f"decision status '{fm.get('status')}' not one of {sorted(DECISION_STATUSES)}")
     if "confidence" in fm and fm["confidence"] not in CONFIDENCES:
         rep.error(rel, f"confidence '{fm['confidence']}' not one of {sorted(CONFIDENCES)}")
 
@@ -249,6 +254,16 @@ def validate_file(path: Path, rep: Report, seen_ids: dict) -> None:
             if not (REPO / dep).exists():
                 rep.error(rel, f"derived_from '{dep}' does not exist")
 
+    # supersedes replaces a file in the same zone; contradicts names a decision.
+    for key, zone in (("supersedes", top), ("contradicts", "decisions")):
+        refs = fm.get(key, [])
+        if isinstance(refs, str):
+            rep.error(rel, f"{key} must be a list, not a single scalar")
+            continue
+        for ref in refs:
+            if not ref.startswith(f"{zone}/") or ".." in ref or not (REPO / ref).is_file():
+                rep.error(rel, f"{key} '{ref}' is not an existing file under {zone}/")
+
     # low-confidence claims must not masquerade as canon.
     if expected_type == "canon" and fm.get("confidence") == "low":
         rep.error(rel, "canon file may not be confidence: low -- promote it or move it to derived/")
@@ -299,7 +314,7 @@ def validate_agent_mode(base: str, rep: Report) -> None:
             rep.error(path, f"agent-authored change tries to {verb} existing evidence -- evidence is append-only")
 
     # 3. Accepted decisions are immutable, and agents open new ADRs as
-    #    proposed. Accepting a decision is a human act.
+    #    proposed and leave them there. Accepting a decision is a human act.
     for row in rows:
         status, path = row[0], row[-1]
         if not path.startswith("decisions/"):
@@ -310,12 +325,15 @@ def validate_agent_mode(base: str, rep: Report) -> None:
             )
             if prev.returncode == 0 and ACCEPTED_RE.search(prev.stdout):
                 rep.error(path, "accepted decision was modified -- supersede it with a new ADR instead")
-        elif status[0] == "A":
-            new = subprocess.run(
-                ["git", "show", f"HEAD:{path}"], cwd=REPO, capture_output=True, text=True
-            )
-            if new.returncode == 0 and ACCEPTED_RE.search(new.stdout):
+                continue
+        new = subprocess.run(
+            ["git", "show", f"HEAD:{path}"], cwd=REPO, capture_output=True, text=True
+        )
+        if new.returncode == 0 and ACCEPTED_RE.search(new.stdout):
+            if status[0] == "A":
                 rep.error(path, "new decision added as accepted -- agents open ADRs as status: proposed")
+            else:
+                rep.error(path, "proposed decision changed to accepted -- only a human accepts a decision")
 
     # 4. Diff budget: a huge agent PR is unreviewable, and unreviewable is
     #    where corruption lives.

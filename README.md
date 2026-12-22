@@ -29,6 +29,7 @@ should not have to reinvent.
 |---|---|
 | [`CONTEXT_PROTOCOL.md`](CONTEXT_PROTOCOL.md) | The rules, and the six agent failure modes each one defends against. Copy verbatim into every downstream store. |
 | [`scripts/validate.py`](scripts/validate.py) | Zero-dependency validator enforcing the protocol. Stdlib only — must run from a git hook, CI, a cron, or any agent harness. |
+| [`scripts/site_inputs.py`](scripts/site_inputs.py) | Applies decision statuses and prints the only inputs a published page may be built from. Exits 1 when new evidence contradicts an accepted decision. |
 | [`tests/test_validator.sh`](tests/test_validator.sh) + `tests/fixtures/invalid/` | Proof the guardrails actually reject bad writes, not just accept good ones. |
 | [`.github/workflows/validate.yml`](.github/workflows/validate.yml) | CI gate: schema validation on every push, authority + immutability rules on every PR. |
 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | Forces a zone check, provenance list, and a mandatory "what I could not verify" section. |

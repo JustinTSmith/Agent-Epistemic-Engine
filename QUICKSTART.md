@@ -48,6 +48,7 @@ numbers to fill gaps; leave the gap and note it explicitly. See
 ```bash
 python3 scripts/validate.py
 ./tests/test_validator.sh
+./tests/test_site_inputs.sh
 ```
 
 ## 6. Push and wire up branch protection

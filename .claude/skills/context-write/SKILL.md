@@ -26,6 +26,9 @@ or did I work it out?* Witnessed is evidence. Worked out is derived.
 - Existing `evidence/` file wrong? Add a **new** file that corrects it and set
   `supersedes:` on the new one. The original stays as it was recorded.
 - Accepted decision wrong? Write a **new** ADR with `supersedes:`.
+- New finding disputes an accepted decision? List that decision under
+  `contradicts:`. This blocks site builds until a human rules on it, which is
+  the point. Say so in the PR body.
 - Entity page: you may update it, but move any *new claim* into an
   `evidence/` file and cite it from the entity page.
 
