@@ -136,7 +136,7 @@ it is established. Required on new `evidence/` and `derived/` files.
 | An agent's interpretation | `derived/` | `claim: interpretation` |
 | An assumption | `evidence/` (a person's) or `derived/` (an agent's) | `claim: assumption` and `check: <how to verify>` |
 
-One claim type per file. To resolve a person's assumption, add an `evidence/`
+Citing a `derived/` file counts as `agent:` sourcing. One claim type per file. To resolve a person's assumption, add an `evidence/`
 file with the result that `supersedes:` it; regenerate an agent's in `derived/`.
 The validator cannot tell whether the prose mixes fact with opinion, or whether
 a `human:` source is genuine. Review has to.

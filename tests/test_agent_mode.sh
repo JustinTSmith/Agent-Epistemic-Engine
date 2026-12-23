@@ -144,6 +144,9 @@ over_budget()       { for i in $(seq -w 1 21); do doc "evidence/bulk/item-$i.md"
 
 unclaimed_evidence() { doc evidence/market/new.md evidence active high ""; }
 unclaimed_derived()  { add_derived; sub "$STORE/derived/market-summary.md" '^claim: .*\n' ''; }
+non_ascii_dir()     { doc evidence/café/new.md evidence active high ""; }
+symlinked_evidence() { doc notes/new.md evidence active high ""; sub "$STORE/notes/new.md" '^id: .*' 'id: new'; mkdir -p "$STORE/evidence"; ln -s ../notes/new.md "$STORE/evidence/new.md"; }
+strip_claim()       { add_derived; g add -A; g commit -qm seed; g branch -qf claimbase; sub "$STORE/derived/market-summary.md" '^claim: .*\n' ''; }
 add_evidence()      { doc evidence/market/scan-2026-09.md evidence active; }
 edit_proposed()     { echo "more detail" >>"$STORE/decisions/0002-channel.md"; }
 add_derived() {
@@ -179,6 +182,17 @@ must_reject accepted-delete   delete_accepted "accepted decision was modified"
 must_reject diff-budget-21    over_budget     "budget 20"
 must_reject new-evidence-no-claim unclaimed_evidence "added without 'claim'"
 must_reject new-derived-no-claim  unclaimed_derived  "added without 'claim'"
+
+must_reject non-ascii-no-claim    non_ascii_dir      "added without 'claim'"
+must_reject symlinked-evidence    symlinked_evidence "symlink"
+# the claim already exists on the base here, so diff against that commit
+g checkout -q -b case-strip main; strip_claim; g commit -qam strip
+if out=$(python3 "$VALIDATOR" --root "$STORE" --agent-mode --base claimbase 2>&1) || ! grep -qF "'claim' was removed" <<<"$out"; then
+  echo "FAIL   reject  claim-removed"; echo "$out"; fail=1
+else
+  echo "ok     reject  claim-removed"
+fi
+g checkout -q main; g branch -qD case-strip claimbase
 
 echo
 echo "== agent-mode rules must allow legitimate changes =="

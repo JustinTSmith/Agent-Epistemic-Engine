@@ -87,6 +87,21 @@ guess; put decisions/0001-x.md $cite
 put evidence/checked.md human:t "claim: fact" "supersedes:" "  - evidence/guess.md"
 claim_case assumption-resolved 0 "0 warning(s)"
 
+base; mkdir -p "$STORE/evidence/notes.md"; ln -s /nonexistent "$STORE/evidence/gone.md"
+claim_case odd-paths-do-not-crash 0 "0 error(s)"
+put evidence/a.md human:t "claim: assumption" 'check: " "';    claim_case blank-check 1 "needs a 'check:'"
+put evidence/a.md human:t "claim: assumption" "check: # TODO"; claim_case comment-check 1 "needs a 'check:'"
+base; put derived/d.md agent:m "claim: interpretation" "${from[@]}"; put evidence/l.md doc:derived/d.md "claim: fact"
+claim_case laundered-synthesis 1 "only from 'agent:'"
+guess; put decisions/0001-x.md doc:./evidence/guess.md;     claim_case path-spelling 0 "rests on an unchecked assumption"
+guess; put decisions/0001-x.md $cite
+put evidence/checked.md human:t "supersedes:" "  - evidence/guess.md"
+claim_case unclassified-does-not-resolve 0 "rests on an unchecked assumption"
+guess; put decisions/0001-x.md $cite
+put evidence/again.md human:t "claim: assumption" "check: ask" "supersedes:" "  - evidence/guess.md"
+put evidence/checked.md human:t "claim: fact" "supersedes:" "  - evidence/again.md"
+claim_case resolved-through-chain 0 "0 warning(s)"
+
 echo
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "TESTS FAILED"
 exit $fail
