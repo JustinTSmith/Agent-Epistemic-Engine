@@ -25,6 +25,16 @@ xfail=0
 
 g() { git -C "$STORE" "$@"; }
 
+# In-place regex edit. `sed -i` differs between GNU and BSD (macOS).
+sub() {
+  # sub <file> <regex> <replacement>
+  python3 - "$@" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+p.write_text(re.sub(sys.argv[2], sys.argv[3], p.read_text(), flags=re.M))
+PY
+}
+
 doc() {
   # doc <path> <type> <status> [confidence]
   local path=$1 type=$2 status=$3 conf=${4:-high}
@@ -136,20 +146,19 @@ edit_proposed()     { echo "more detail" >>"$STORE/decisions/0002-channel.md"; }
 add_derived() {
   doc derived/market-summary.md derived active low
   # derived needs derived_from; splice it in after sources
-  sed -i '/^  - human:tester/a derived_from:\n  - evidence/market/scan-2026-03.md' \
-    "$STORE/derived/market-summary.md"
+  sub "$STORE/derived/market-summary.md" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/scan-2026-03.md' 
 }
 at_budget()         { for i in $(seq -w 1 20); do doc "evidence/bulk/item-$i.md" evidence active; done; }
 
 # Rewrite a moved file so it is schema-valid in derived/, as a careful agent would.
 as_derived() {
-  sed -i -e 's/^type: .*/type: derived/' \
-         -e '/^  - human:tester/a derived_from:\n  - evidence/market/interviews-2026-04.md' "$1"
+  sub "$1" '^type: .*' 'type: derived'
+  sub "$1" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/interviews-2026-04.md' 
 }
 move_evidence_out() { mkdir -p "$STORE/derived"; g mv evidence/market/scan-2026-03.md derived/scan-2026-03.md; as_derived "$STORE/derived/scan-2026-03.md"; }
 move_canon_out()    { mkdir -p "$STORE/derived"; g mv canon/vision.md derived/vision.md; as_derived "$STORE/derived/vision.md"; }
-rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sed -i 's/^id: .*/id: 0003-pricing/' "$STORE/decisions/0003-pricing.md"; }
-rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sed -i 's/^id: .*/id: market-rollup/' "$STORE/derived/market-rollup.md"; }
+rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sub "$STORE/decisions/0003-pricing.md" '^id: .*' 'id: 0003-pricing'; }
+rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sub "$STORE/derived/market-rollup.md" '^id: .*' 'id: market-rollup'; }
 accept_proposed()   { doc decisions/0002-channel.md decision accepted; }
 quoted_accepted()   { doc decisions/0004-surprise.md decision '"accepted"'; }
 new_accepted()      { doc decisions/0004-surprise.md decision accepted; }
