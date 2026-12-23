@@ -43,6 +43,8 @@ not the date you happened to copy it. Do not backfill plausible-sounding
 numbers to fill gaps; leave the gap and note it explicitly. See
 `CONTEXT_PROTOCOL.md` §6, rule 6.
 
+New `evidence/` and `derived/` files also need `claim:` (§5 of the protocol).
+
 ## 5. Validate before the first commit
 
 ```bash

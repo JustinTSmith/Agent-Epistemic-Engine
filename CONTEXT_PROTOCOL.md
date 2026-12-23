@@ -125,6 +125,22 @@ derived_from:                      # required for type: derived
 ---
 ```
 
+### `claim` — what kind of statement this is
+Zones say who may write, and `sources:` says who said it. `claim:` says whether
+it is established. Required on new `evidence/` and `derived/` files.
+
+| Case | Zone | Frontmatter |
+|---|---|---|
+| Observed or said | `evidence/` | `claim: fact` |
+| A person's interpretation | `evidence/` | `claim: interpretation`, with a `human:` or `interview:` source |
+| An agent's interpretation | `derived/` | `claim: interpretation` |
+| An assumption | `evidence/` (a person's) or `derived/` (an agent's) | `claim: assumption` and `check: <how to verify>` |
+
+One claim type per file. To resolve a person's assumption, add an `evidence/`
+file with the result that `supersedes:` it; regenerate an agent's in `derived/`.
+The validator cannot tell whether the prose mixes fact with opinion, or whether
+a `human:` source is genuine. Review has to.
+
 ### Source grammar
 ```
 <kind>:<ref> @ <YYYY-MM-DD>
@@ -160,6 +176,12 @@ distinction is what lets you spot a claim resting on a stale number.
 - frontmatter parses, is flat, has required keys for its type
 - `id` unique, kebab-case, matches filename
 - `sources` present and grammar-valid; in-repo `doc:` refs resolve
+- `claim`, when present, is `fact`, `interpretation` or `assumption`; an
+  assumption has a `check:`; `derived/` holds no `fact`; `evidence/` claims are
+  not sourced from `agent:` alone; a human-zone interpretation has a `human:` or
+  `interview:` source
+- warns (does not fail) on files without `claim`, and on a decision that cites
+  an assumption nothing has superseded
 - canon is not sourced from `agent:` alone, and is never `confidence: low`
 - `derived_from` paths exist
 - `updated` is a real ISO date, not in the future
@@ -178,6 +200,7 @@ login an agent pushes as):
   `proposed`; accepting one is a human act)
 - renames count as delete + add, so moving a file out of a protected zone is
   caught like deleting it
+- every newly added `evidence/` or `derived/` file has a `claim`
 - diff budget: ≤ 20 files
 - if the diff against the base cannot be computed, the check fails rather than
   passing with no rules applied

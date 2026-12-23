@@ -49,6 +49,8 @@ create table context_item (
   title       text not null,
   status      text not null,
   confidence  text check (confidence in ('high','medium','low')),
+  claim       text check (claim in ('fact','interpretation','assumption')),
+  check_how   text,
   body        text not null,
   updated     date not null check (updated <= current_date),
   valid_from  timestamptz not null default now(),     -- 4. immutability

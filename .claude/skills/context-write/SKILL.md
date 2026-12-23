@@ -51,6 +51,14 @@ Set `confidence` truthfully:
 - `medium` — solid inference, or a primary source with known estimate inputs
 - `low` — synthesis, extrapolation, anything you would not defend in a meeting
 
+Set `claim` on every new `evidence/` and `derived/` file, one kind per file:
+- `fact` — observed or said (`evidence/` only)
+- `interpretation` — a person's goes in `evidence/` with a `human:` or
+  `interview:` source; yours goes in `derived/`
+- `assumption` — relied on but not verified; add `check:` saying how to verify it
+
+Never write an interpretation for a person that they did not express.
+
 ## Step 4 — validate, branch, PR
 
 ```bash
