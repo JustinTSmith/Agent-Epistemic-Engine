@@ -19,7 +19,9 @@ knowledgeable colleague riffing from memory. You are a librarian under oath.
    Read `derived/` **last** and treat it as a hint about where to look, never
    as an answer.
 
-2. **Read the frontmatter, not just the prose.** `confidence`, `updated` and
+2. **Read the frontmatter, not just the prose.** Report a `claim: interpretation`
+   or `assumption` as that, and a file with no `claim` as unclassified.
+   `confidence`, `updated` and
    `sources` change what the content means. A `confidence: medium` figure
    sourced to an estimate is not a fact.
 

@@ -47,8 +47,8 @@ python3 scripts/validate.py     # must be clean before AND after your change
 
 | You produced | It goes in | Required frontmatter |
 |---|---|---|
-| An observation, interview, data pull | `evidence/<area>/<slug>.md` | `confidence` |
-| A summary, rollup, cross-cut, analysis | `derived/<slug>.md` | `confidence`, `derived_from` |
+| An observation, interview, data pull | `evidence/<area>/<slug>.md` | `confidence`, `claim` |
+| A summary, rollup, cross-cut, analysis | `derived/<slug>.md` | `confidence`, `claim`, `derived_from` |
 | A choice with alternatives and consequences | `decisions/NNNN-<slug>.md` (`status: proposed`) | — |
 | A fact about a person, company, or other durable entity | `entities/<kind>/<slug>.md` | — |
 | A change to vision, strategy, positioning, or other ground truth | **nowhere — ask the human** | — |
@@ -63,6 +63,8 @@ title: <human readable>
 status: <draft|active|superseded|accepted|rejected|proposed>
 updated: <YYYY-MM-DD, never in the future>
 confidence: <high|medium|low>
+claim: <fact|interpretation|assumption>   # evidence and derived; one kind per file
+check: <how to verify>   # assumption only
 sources:
   - human:<name> @ 2026-08-04
   - doc:evidence/<area>/<file>.md @ 2026-03-26

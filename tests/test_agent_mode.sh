@@ -25,9 +25,19 @@ xfail=0
 
 g() { git -C "$STORE" "$@"; }
 
+# In-place regex edit. `sed -i` differs between GNU and BSD (macOS).
+sub() {
+  # sub <file> <regex> <replacement>
+  python3 - "$@" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+p.write_text(re.sub(sys.argv[2], sys.argv[3], p.read_text(), flags=re.M))
+PY
+}
+
 doc() {
   # doc <path> <type> <status> [confidence]
-  local path=$1 type=$2 status=$3 conf=${4:-high}
+  local path=$1 type=$2 status=$3 conf=${4:-high} claim=${5-fact}
   local id
   id=$(basename "$path" .md)
   mkdir -p "$STORE/$(dirname "$path")"
@@ -39,6 +49,7 @@ doc() {
     echo "status: $status"
     echo "updated: 2026-08-01"
     echo "confidence: $conf"
+    if [ -n "$claim" ]; then echo "claim: $claim"; fi
     echo "sources:"
     echo "  - human:tester @ 2026-08-01"
     echo "---"
@@ -53,7 +64,7 @@ g config user.email test@example.invalid
 g config commit.gpgsign false
 doc canon/vision.md canon active
 doc evidence/market/scan-2026-03.md evidence active medium
-doc evidence/market/interviews-2026-04.md evidence active
+doc evidence/market/interviews-2026-04.md evidence active high ""
 doc decisions/0001-pricing.md decision accepted
 doc decisions/0002-channel.md decision proposed
 g add -A
@@ -131,25 +142,30 @@ edit_accepted()     { echo "changed mind" >>"$STORE/decisions/0001-pricing.md"; 
 delete_accepted()   { g rm -q decisions/0001-pricing.md; }
 over_budget()       { for i in $(seq -w 1 21); do doc "evidence/bulk/item-$i.md" evidence active; done; }
 
+unclaimed_evidence() { doc evidence/market/new.md evidence active high ""; }
+unclaimed_derived()  { add_derived; sub "$STORE/derived/market-summary.md" '^claim: .*\n' ''; }
+non_ascii_dir()     { doc evidence/café/new.md evidence active high ""; }
+symlinked_evidence() { doc notes/new.md evidence active high ""; sub "$STORE/notes/new.md" '^id: .*' 'id: new'; mkdir -p "$STORE/evidence"; ln -s ../notes/new.md "$STORE/evidence/new.md"; }
+strip_claim()       { add_derived; g add -A; g commit -qm seed; g branch -qf claimbase; sub "$STORE/derived/market-summary.md" '^claim: .*\n' ''; }
 add_evidence()      { doc evidence/market/scan-2026-09.md evidence active; }
 edit_proposed()     { echo "more detail" >>"$STORE/decisions/0002-channel.md"; }
 add_derived() {
-  doc derived/market-summary.md derived active low
+  doc derived/market-summary.md derived active low interpretation
   # derived needs derived_from; splice it in after sources
-  sed -i '/^  - human:tester/a derived_from:\n  - evidence/market/scan-2026-03.md' \
-    "$STORE/derived/market-summary.md"
+  sub "$STORE/derived/market-summary.md" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/scan-2026-03.md' 
 }
 at_budget()         { for i in $(seq -w 1 20); do doc "evidence/bulk/item-$i.md" evidence active; done; }
 
 # Rewrite a moved file so it is schema-valid in derived/, as a careful agent would.
 as_derived() {
-  sed -i -e 's/^type: .*/type: derived/' \
-         -e '/^  - human:tester/a derived_from:\n  - evidence/market/interviews-2026-04.md' "$1"
+  sub "$1" '^type: .*' 'type: derived'
+  sub "$1" '^claim: .*' 'claim: interpretation'
+  sub "$1" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/interviews-2026-04.md' 
 }
 move_evidence_out() { mkdir -p "$STORE/derived"; g mv evidence/market/scan-2026-03.md derived/scan-2026-03.md; as_derived "$STORE/derived/scan-2026-03.md"; }
 move_canon_out()    { mkdir -p "$STORE/derived"; g mv canon/vision.md derived/vision.md; as_derived "$STORE/derived/vision.md"; }
-rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sed -i 's/^id: .*/id: 0003-pricing/' "$STORE/decisions/0003-pricing.md"; }
-rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sed -i 's/^id: .*/id: market-rollup/' "$STORE/derived/market-rollup.md"; }
+rename_accepted()   { g mv decisions/0001-pricing.md decisions/0003-pricing.md; sub "$STORE/decisions/0003-pricing.md" '^id: .*' 'id: 0003-pricing'; }
+rename_derived()    { add_derived; g add -A; g commit -qm seed-derived; g mv derived/market-summary.md derived/market-rollup.md; sub "$STORE/derived/market-rollup.md" '^id: .*' 'id: market-rollup'; }
 accept_proposed()   { doc decisions/0002-channel.md decision accepted; }
 quoted_accepted()   { doc decisions/0004-surprise.md decision '"accepted"'; }
 new_accepted()      { doc decisions/0004-surprise.md decision accepted; }
@@ -164,6 +180,19 @@ must_reject evidence-delete   delete_evidence "tries to delete existing evidence
 must_reject accepted-edit     edit_accepted   "accepted decision was modified"
 must_reject accepted-delete   delete_accepted "accepted decision was modified"
 must_reject diff-budget-21    over_budget     "budget 20"
+must_reject new-evidence-no-claim unclaimed_evidence "added without 'claim'"
+must_reject new-derived-no-claim  unclaimed_derived  "added without 'claim'"
+
+must_reject non-ascii-no-claim    non_ascii_dir      "added without 'claim'"
+must_reject symlinked-evidence    symlinked_evidence "symlink"
+# the claim already exists on the base here, so diff against that commit
+g checkout -q -b case-strip main; strip_claim; g commit -qam strip
+if out=$(python3 "$VALIDATOR" --root "$STORE" --agent-mode --base claimbase 2>&1) || ! grep -qF "'claim' was removed" <<<"$out"; then
+  echo "FAIL   reject  claim-removed"; echo "$out"; fail=1
+else
+  echo "ok     reject  claim-removed"
+fi
+g checkout -q main; g branch -qD case-strip claimbase
 
 echo
 echo "== agent-mode rules must allow legitimate changes =="

@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -63,6 +64,9 @@ STATUSES = {"draft", "active", "superseded", "accepted", "rejected", "proposed"}
 # so a decision may not use the statuses that have none (draft, active).
 DECISION_STATUSES = {"proposed", "accepted", "rejected", "superseded"}
 CONFIDENCES = {"high", "medium", "low"}
+# What kind of statement a file makes. Checked on CLAIM_ZONES only.
+CLAIMS = ("fact", "interpretation", "assumption")
+CLAIM_ZONES = ("evidence", "derived")
 
 REQUIRED_ALWAYS = ["id", "type", "title", "status", "updated", "sources"]
 REQUIRED_BY_TYPE = {
@@ -248,6 +252,10 @@ def validate_file(path: Path, rep: Report, seen_ids: dict) -> None:
             "a human, interview, doc, dataset or metric source",
         )
 
+    # --- claim: fact, interpretation and assumption stay visibly separate
+    if top in CLAIM_ZONES and "claim" in fm:
+        validate_claim(rel, top, fm, kinds, rep)
+
     # derived must declare and resolve its inputs.
     if expected_type == "derived":
         for dep in fm.get("derived_from", []):
@@ -279,6 +287,82 @@ def validate_file(path: Path, rep: Report, seen_ids: dict) -> None:
             rep.error(rel, f"broken relative link -> {t}")
 
 
+def validate_claim(rel, zone: str, fm: dict, kinds: list, rep: Report) -> None:
+    claim = fm["claim"]
+    if claim not in CLAIMS:
+        rep.error(rel, f"claim must be one of {list(CLAIMS)}, got {claim!r}")
+        return
+    check = fm.get("check")
+    if claim == "assumption" and not (isinstance(check, str) and check.strip() and not check.strip().startswith("#")):
+        rep.error(rel, "claim: assumption needs a 'check:' line saying how to verify it")
+    if zone == "derived" and claim == "fact":
+        rep.error(rel, "claim may not be 'fact' in derived/ -- synthesis is not observation")
+    # citing agent synthesis is still agent sourcing, however it is spelled
+    sources = fm.get("sources")
+    if isinstance(sources, list):
+        matches = [m for m in map(SOURCE_RE.match, sources) if m]
+        kinds = [
+            "agent" if m["kind"] == "doc" and posixpath.normpath(m["ref"]).startswith("derived/") else m["kind"]
+            for m in matches
+        ]
+    if zone == "evidence" and kinds:
+        if all(k == "agent" for k in kinds):
+            rep.error(rel, f"evidence {claim} is sourced only from 'agent:' -- agent claims go in derived/")
+        elif claim == "interpretation" and not {"human", "interview"} & set(kinds):
+            rep.error(rel, "evidence interpretation needs a human: or interview: source")
+
+
+def frontmatter_by_path(zone: str) -> dict:
+    """{repo-relative path: frontmatter}; files that do not parse are reported elsewhere."""
+    out = {}
+    for p in sorted((REPO / zone).rglob("*.md")):
+        if not p.is_file():  # broken symlink, or a directory named *.md
+            continue
+        try:
+            out[p.relative_to(REPO).as_posix()] = parse_frontmatter(p.read_text(encoding="utf-8"))
+        except FrontmatterError:
+            pass
+    return out
+
+
+def validate_claims_across_files(rep: Report) -> None:
+    zones = {z: frontmatter_by_path(z) for z in CLAIM_ZONES}
+    claimed = {path: fm for files in zones.values() for path, fm in files.items()}
+
+    # One line, not one per file: an older store has no claims at all.
+    unclaimed = sum("claim" not in fm for fm in claimed.values())
+    if unclaimed:
+        rep.warn("<claims>", f"{unclaimed} file(s) have no 'claim' -- treat them as unclassified, not as fact")
+
+    # resolved = superseded, directly or through a chain, by a fact or interpretation
+    def supersedes(path):
+        refs = claimed.get(path, {}).get("supersedes")
+        return refs if isinstance(refs, list) else []
+
+    todo = [
+        ref
+        for path, fm in claimed.items()
+        if fm.get("claim") in ("fact", "interpretation") and fm.get("status") != "rejected"
+        for ref in supersedes(path)
+    ]
+    resolved: set = set()
+    while todo:
+        ref = todo.pop()
+        if ref not in resolved:
+            resolved.add(ref)
+            todo.extend(supersedes(ref))
+    for path, fm in frontmatter_by_path("decisions").items():
+        if fm.get("status") in ("rejected", "superseded") or not isinstance(fm.get("sources"), list):
+            continue
+        for source in fm["sources"]:
+            m = SOURCE_RE.match(source)
+            if not m or m.group("kind") != "doc":
+                continue
+            ref = posixpath.normpath(m.group("ref"))
+            if claimed.get(ref, {}).get("claim") == "assumption" and ref not in resolved:
+                rep.warn(path, f"rests on an unchecked assumption: {ref}")
+
+
 def validate_agent_mode(base: str, rep: Report) -> None:
     """Rules that only apply to a proposed change, not to the store at rest."""
     try:
@@ -286,9 +370,10 @@ def validate_agent_mode(base: str, rep: Report) -> None:
         # an add of the new one, so moving a file out of canon/ or evidence/,
         # or renaming an accepted ADR, hits the same rules as deleting it.
         changed = subprocess.run(
-            ["git", "diff", "--name-status", "--no-renames", f"{base}...HEAD"],
+            # -z: otherwise git quotes non-ASCII paths and every prefix rule misses them
+            ["git", "diff", "-z", "--name-status", "--no-renames", f"{base}...HEAD"],
             cwd=REPO, capture_output=True, text=True, check=True,
-        ).stdout.strip()
+        ).stdout
     except subprocess.CalledProcessError as e:
         # Fail closed. If the diff cannot be computed, none of the rules below
         # ran, and a pass here would be a pass with zero checks.
@@ -298,7 +383,8 @@ def validate_agent_mode(base: str, rep: Report) -> None:
     if not changed:
         return
 
-    rows = [ln.split("\t") for ln in changed.split("\n") if ln.strip()]
+    fields = changed.split("\0")
+    rows = list(zip(fields[::2], fields[1::2]))  # (status, path)
 
     # 1. Agents may not touch canon/ at all.
     for row in rows:
@@ -335,6 +421,32 @@ def validate_agent_mode(base: str, rep: Report) -> None:
             else:
                 rep.error(path, "proposed decision changed to accepted -- only a human accepts a decision")
 
+    # New evidence and synthesis must say what kind of claim they make, and a
+    # claim once made stays. Older files cannot be backfilled (evidence is
+    # append-only), so they only warn.
+    def claim_at(rev: str, path: str):
+        """True/False for whether the file has a claim, None if it does not parse."""
+        text = subprocess.run(
+            ["git", "show", f"{rev}:{path}"], cwd=REPO, capture_output=True, text=True, check=True
+        ).stdout
+        try:
+            return "claim" in parse_frontmatter(text)
+        except FrontmatterError:
+            return None  # reported by validate_file
+
+    for status, path in rows:
+        if status == "D" or path.split("/")[0] not in CLAIM_ZONES:
+            continue
+        if (REPO / path).is_symlink():
+            rep.error(path, "symlink in a content zone -- add the file itself")
+        elif not path.endswith(".md"):
+            continue
+        elif status == "A":
+            if claim_at("HEAD", path) is False:
+                rep.error(path, "added without 'claim' -- one of " + ", ".join(CLAIMS))
+        elif claim_at(base, path) and claim_at("HEAD", path) is False:
+            rep.error(path, "'claim' was removed -- change it if it is wrong, do not drop it")
+
     # 4. Diff budget: a huge agent PR is unreviewable, and unreviewable is
     #    where corruption lives.
     if len(rows) > 20:
@@ -359,6 +471,7 @@ def main() -> int:
     files = content_files()
     for f in files:
         validate_file(f, rep, seen_ids)
+    validate_claims_across_files(rep)
 
     if args.agent_mode:
         validate_agent_mode(args.base, rep)
