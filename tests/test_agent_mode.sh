@@ -37,7 +37,7 @@ PY
 
 doc() {
   # doc <path> <type> <status> [confidence]
-  local path=$1 type=$2 status=$3 conf=${4:-high}
+  local path=$1 type=$2 status=$3 conf=${4:-high} claim=${5-fact}
   local id
   id=$(basename "$path" .md)
   mkdir -p "$STORE/$(dirname "$path")"
@@ -49,6 +49,7 @@ doc() {
     echo "status: $status"
     echo "updated: 2026-08-01"
     echo "confidence: $conf"
+    if [ -n "$claim" ]; then echo "claim: $claim"; fi
     echo "sources:"
     echo "  - human:tester @ 2026-08-01"
     echo "---"
@@ -63,7 +64,7 @@ g config user.email test@example.invalid
 g config commit.gpgsign false
 doc canon/vision.md canon active
 doc evidence/market/scan-2026-03.md evidence active medium
-doc evidence/market/interviews-2026-04.md evidence active
+doc evidence/market/interviews-2026-04.md evidence active high ""
 doc decisions/0001-pricing.md decision accepted
 doc decisions/0002-channel.md decision proposed
 g add -A
@@ -141,10 +142,12 @@ edit_accepted()     { echo "changed mind" >>"$STORE/decisions/0001-pricing.md"; 
 delete_accepted()   { g rm -q decisions/0001-pricing.md; }
 over_budget()       { for i in $(seq -w 1 21); do doc "evidence/bulk/item-$i.md" evidence active; done; }
 
+unclaimed_evidence() { doc evidence/market/new.md evidence active high ""; }
+unclaimed_derived()  { add_derived; sub "$STORE/derived/market-summary.md" '^claim: .*\n' ''; }
 add_evidence()      { doc evidence/market/scan-2026-09.md evidence active; }
 edit_proposed()     { echo "more detail" >>"$STORE/decisions/0002-channel.md"; }
 add_derived() {
-  doc derived/market-summary.md derived active low
+  doc derived/market-summary.md derived active low interpretation
   # derived needs derived_from; splice it in after sources
   sub "$STORE/derived/market-summary.md" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/scan-2026-03.md' 
 }
@@ -153,6 +156,7 @@ at_budget()         { for i in $(seq -w 1 20); do doc "evidence/bulk/item-$i.md"
 # Rewrite a moved file so it is schema-valid in derived/, as a careful agent would.
 as_derived() {
   sub "$1" '^type: .*' 'type: derived'
+  sub "$1" '^claim: .*' 'claim: interpretation'
   sub "$1" '^(  - human:tester.*)$' '\1\nderived_from:\n  - evidence/market/interviews-2026-04.md' 
 }
 move_evidence_out() { mkdir -p "$STORE/derived"; g mv evidence/market/scan-2026-03.md derived/scan-2026-03.md; as_derived "$STORE/derived/scan-2026-03.md"; }
@@ -173,6 +177,8 @@ must_reject evidence-delete   delete_evidence "tries to delete existing evidence
 must_reject accepted-edit     edit_accepted   "accepted decision was modified"
 must_reject accepted-delete   delete_accepted "accepted decision was modified"
 must_reject diff-budget-21    over_budget     "budget 20"
+must_reject new-evidence-no-claim unclaimed_evidence "added without 'claim'"
+must_reject new-derived-no-claim  unclaimed_derived  "added without 'claim'"
 
 echo
 echo "== agent-mode rules must allow legitimate changes =="
